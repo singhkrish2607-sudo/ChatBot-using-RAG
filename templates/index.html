@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAG Chatbot</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: #1a1a2e;
+            color: #eee;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        h1 {
+            margin-bottom: 20px;
+            color: #00d4ff;
+            font-size: 28px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 800px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        /* Upload Section */
+        .upload-section {
+            background: #16213e;
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid #0f3460;
+        }
+
+        .upload-section h2 {
+            color: #00d4ff;
+            margin-bottom: 12px;
+            font-size: 16px;
+        }
+
+        .upload-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        input[type="file"] {
+            flex: 1;
+            padding: 10px;
+            background: #0f3460;
+            border: none;
+            border-radius: 8px;
+            color: #eee;
+            cursor: pointer;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+            transition: opacity 0.2s;
+        }
+
+        .btn:hover { opacity: 0.85; }
+
+        .btn-upload { background: #00d4ff; color: #1a1a2e; }
+        .btn-send   { background: #00d4ff; color: #1a1a2e; }
+        .btn-cleanup { background: #e74c3c; color: white; }
+
+        .status {
+            margin-top: 10px;
+            font-size: 13px;
+            color: #00d4ff;
+            min-height: 20px;
+        }
+
+        /* Mode Toggle */
+        .mode-section {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            background: #16213e;
+            border-radius: 12px;
+            padding: 15px 20px;
+            border: 1px solid #0f3460;
+        }
+
+        .mode-section span { font-size: 14px; color: #aaa; }
+
+        .toggle {
+            display: flex;
+            background: #0f3460;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .toggle button {
+            padding: 8px 18px;
+            border: none;
+            background: transparent;
+            color: #aaa;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.2s;
+        }
+
+        .toggle button.active {
+            background: #00d4ff;
+            color: #1a1a2e;
+            font-weight: bold;
+        }
+
+        /* Chat Box */
+        .chat-box {
+            background: #16213e;
+            border-radius: 12px;
+            padding: 20px;
+            height: 380px;
+            overflow-y: auto;
+            border: 1px solid #0f3460;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .message {
+            max-width: 75%;
+            padding: 12px 16px;
+            border-radius: 12px;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .user-msg {
+            background: #0f3460;
+            align-self: flex-end;
+            color: #eee;
+            border-bottom-right-radius: 2px;
+        }
+
+        .bot-msg {
+            background: #00d4ff22;
+            border: 1px solid #00d4ff44;
+            align-self: flex-start;
+            color: #eee;
+            border-bottom-left-radius: 2px;
+        }
+
+        .thinking {
+            color: #aaa;
+            font-style: italic;
+            font-size: 13px;
+            align-self: flex-start;
+        }
+
+        /* Input Row */
+        .input-row {
+            display: flex;
+            gap: 10px;
+        }
+
+        input[type="text"] {
+            flex: 1;
+            padding: 12px 16px;
+            background: #16213e;
+            border: 1px solid #0f3460;
+            border-radius: 8px;
+            color: #eee;
+            font-size: 14px;
+            outline: none;
+        }
+
+        input[type="text"]:focus {
+            border-color: #00d4ff;
+        }
+
+        input[type="text"]::placeholder { color: #666; }
+
+        /* Cleanup */
+        .cleanup-section {
+            text-align: right;
+        }
+    </style>
+</head>
+<body>
+
+<h1>🤖 RAG Chatbot</h1>
+
+<div class="container">
+
+    <!-- Upload -->
+    <div class="upload-section">
+        <h2>📂 Upload Your Document</h2>
+        <div class="upload-row">
+            <input type="file" id="fileInput" accept=".pdf,.txt">
+            <button class="btn btn-upload" onclick="uploadFile()">Upload</button>
+        </div>
+        <div class="status" id="uploadStatus"></div>
+    </div>
+
+    <!-- Mode Toggle -->
+    <div class="mode-section">
+        <span>Mode:</span>
+        <div class="toggle">
+            <button id="normalBtn" class="active" onclick="setMode('normal')">📋 Normal</button>
+            <button id="strictBtn" onclick="setMode('strict')">🔒 Strict</button>
+        </div>
+        <span id="modeDesc" style="font-size:12px; color:#aaa;">Answers using document + general knowledge</span>
+    </div>
+
+    <!-- Chat Box -->
+    <div class="chat-box" id="chatBox">
+        <div class="message bot-msg">👋 Hello! Upload a document and start asking questions.</div>
+    </div>
+
+    <!-- Input -->
+    <div class="input-row">
+        <input type="text" id="questionInput" placeholder="Ask a question about your document..." 
+               onkeypress="if(event.key==='Enter') sendMessage()">
+        <button class="btn btn-send" onclick="sendMessage()">Send</button>
+    </div>
+
+    <!-- Cleanup -->
+    <div class="cleanup-section">
+        <button class="btn btn-cleanup" onclick="cleanup()">🗑️ Delete Cloud Data</button>
+    </div>
+
+</div>
+
+<script>
+    let mode = "normal";
+
+    function setMode(m) {
+        mode = m;
+        document.getElementById("normalBtn").classList.toggle("active", m === "normal");
+        document.getElementById("strictBtn").classList.toggle("active", m === "strict");
+        document.getElementById("modeDesc").textContent = 
+            m === "normal" 
+            ? "Answers using document + general knowledge"
+            : "Only answers from your document, refuses everything else";
+    }
+
+    async function uploadFile() {
+        const fileInput = document.getElementById("fileInput");
+        const status = document.getElementById("uploadStatus");
+
+        if (!fileInput.files[0]) {
+            status.textContent = "⚠️ Please select a file first.";
+            return;
+        }
+
+        status.textContent = "⏳ Uploading and indexing...";
+
+        const formData = new FormData();
+        formData.append("file", fileInput.files[0]);
+
+        const res = await fetch("/upload", { method: "POST", body: formData });
+        const data = await res.json();
+
+        status.textContent = data.message || data.error;
+    }
+
+    async function sendMessage() {
+        const input = document.getElementById("questionInput");
+        const chatBox = document.getElementById("chatBox");
+        const question = input.value.trim();
+
+        if (!question) return;
+
+        // Show user message
+        chatBox.innerHTML += `<div class="message user-msg">${question}</div>`;
+        input.value = "";
+
+        // Show thinking
+        const thinkingId = "thinking-" + Date.now();
+        chatBox.innerHTML += `<div class="thinking" id="${thinkingId}">🔍 Searching...</div>`;
+        chatBox.scrollTop = chatBox.scrollHeight;
+
+        const res = await fetch("/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ question, mode })
+        });
+
+        const data = await res.json();
+
+        // Remove thinking
+        document.getElementById(thinkingId)?.remove();
+
+        // Show bot answer
+        chatBox.innerHTML += `<div class="message bot-msg">${data.answer || data.error}</div>`;
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    async function cleanup() {
+        if (!confirm("Delete all cloud data? This cannot be undone.")) return;
+
+        const res = await fetch("/cleanup", { method: "POST" });
+        const data = await res.json();
+        alert(data.message || data.error);
+    }
+</script>
+
+</body>
+</html>
